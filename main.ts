@@ -13,14 +13,14 @@ namespace nezhaV2 {
         CW = 2,
         //% block="counterclockwise"
         CCW = 3,
-        //% block="shortest path"
+        //% block="by shortest path"
         ShortPath = 1
     }
 
     export enum DelayMode {
-        //% block="automatic delay"
+        //% block="wait until done"
         AutoDelayStatus = 1,
-        //% block="no delay"
+        //% block="don't wait"
         NoDelay = 0
     }
     export enum SportsMode {
@@ -99,8 +99,13 @@ namespace nezhaV2 {
 
     }
 
-    //% group="Basic functions"
-    //% block="set %motor at %speed\\%to run %direction %value %mode || %isDelay"
+    /**
+    * Turn one motor by the given amount (degrees, turns or seconds) from where it is now.
+    * @param speed speed in percent, eg: 50
+    * @param value how far to turn, eg: 90
+    */
+    //% group="Single motor"
+    //% block="motor %motor turn %direction by %value %mode at speed %speed\\% || %isDelay"
     //% inlineInputMode=inline
     //% speed.min=0  speed.max=100
     //% weight=407 
@@ -131,16 +136,38 @@ namespace nezhaV2 {
 
     }
 
-    //% group="Basic functions"
+    // Signed difference target - current in degrees, in the range -180..180
+    function __angleDiff(target: number, current: number): number {
+        let d = (target - current) % 360;
+        if (d > 180) d -= 360;
+        if (d < -180) d += 360;
+        return d;
+    }
+
+    /**
+    * Turn one motor to an absolute position (0-359 degrees from its zero position).
+    * Calling it again with the same angle does not move the motor.
+    * @param speed speed in percent, eg: 50
+    * @param angle target position in degrees, eg: 90
+    */
+    //% group="Single motor"
     //% weight=406
-    //% block="set %motor to rotate %turnMode at angle %angle || %isDelay  "
-    //% angle.min=0  angle.max=359
+    //% block="motor %motor turn %turnMode to position %angle ° at speed %speed\\% || %isDelay"
+    //% angle.min=0 angle.max=359
+    //% speed.min=0 speed.max=100 speed.defl=50
     //% inlineInputMode=inline
-    export function moveToAbsAngle(motor: MotorPosition, turnMode: ServoMotionMode, angle: number, isDelay: DelayMode = DelayMode.AutoDelayStatus): void {
+    export function moveToAbsAngle(motor: MotorPosition, turnMode: ServoMotionMode, angle: number, speed: number, isDelay: DelayMode = DelayMode.AutoDelayStatus): void {
+        if (speed <= 0) {
+            return;
+        }
+        if (speed > 100) {
+            speed = 100;
+        }
         while (angle < 0) {
             angle += 360
         }
         angle %= 360
+        setServoSpeed(speed);
         let buf = pins.createBuffer(8)
         buf[0] = 0xFF;
         buf[1] = 0xF9;
@@ -153,13 +180,24 @@ namespace nezhaV2 {
         pins.i2cWriteBuffer(i2cAddr, buf);
         delayMs(4);// Wait cannot be deleted, and no other tasks can be inserted, otherwise there is a BUG
         if (isDelay) {
-            motorDelay(0.5, SportsMode.Second)
+            // Wait until the motor reaches the position; never longer than one full turn takes
+            let timeout = input.runningTime() + 360 * 1000 / servoSpeedGlobal + 1000;
+            basic.pause(50);
+            while (input.runningTime() < timeout) {
+                if (Math.abs(__angleDiff(angle, readAbsAngle(motor))) <= 3) {
+                    break;
+                }
+                basic.pause(20);
+            }
         }
     }
 
-    //% group="Basic functions"
+    /**
+    * Stop one motor.
+    */
+    //% group="Single motor"
     //% weight=404
-    //% block="set %motor shutting down the motor"
+    //% block="stop motor %motor"
     export function stop(motor: MotorPosition): void {
         let buf = pins.createBuffer(8)
         buf[0] = 0xFF;
@@ -186,9 +224,13 @@ namespace nezhaV2 {
         pins.i2cWriteBuffer(i2cAddr, buf);
     }
 
-    //% group="Basic functions"
+    /**
+    * Start one motor and keep it running. Positive speed turns clockwise, negative counterclockwise.
+    * @param speed speed in percent from -100 to 100, eg: 50
+    */
+    //% group="Single motor"
     //% weight=403
-    //% block="set the speed of %motor to %speed \\% and start the motor"
+    //% block="run motor %motor at speed %speed\\%"
     //% speed.min=-100  speed.max=100
     export function start(motor: MotorPosition, speed: number): void {
         if (speed < -100) {
@@ -217,9 +259,12 @@ namespace nezhaV2 {
         return (arr[3] << 24) | (arr[2] << 16) | (arr[1] << 8) | (arr[0]);
     }
 
-    //% group="Basic functions"
+    /**
+    * Position of the motor in degrees (0-359) from its zero position.
+    */
+    //% group="Single motor"
     //% weight=402
-    //% block="%motor absolute angular value"
+    //% block="motor %motor position (0-359°)"
     export function readAbsAngle(motor: MotorPosition): number {
         let position = readAngle(motor)
         while (position < 0) {
@@ -228,16 +273,22 @@ namespace nezhaV2 {
         return (position % 3600) * 0.1;
     }
 
-    //% group="Basic functions"
+    /**
+    * Angle the motor has turned since its relative zero was set (can be more than 360 or negative).
+    */
+    //% group="Single motor"
     //% weight=402
-    //% block="%motor relative angular value"
+    //% block="motor %motor angle since relative zero (°)"
     export function readRelAngle(motor: MotorPosition): number {
         return (readAngle(motor) - relativeAngularArr[motor - 1]) * 0.1;
     }
 
-    //% group="Basic functions"
+    /**
+    * Current speed of the motor in turns per second.
+    */
+    //% group="Single motor"
     //% weight=400
-    //% block="%motor speed (laps/sec)"
+    //% block="motor %motor speed (turns/s)"
     export function readSpeed(motor: MotorPosition): number {
         delayMs(4)
         let buf = pins.createBuffer(8)
@@ -256,9 +307,12 @@ namespace nezhaV2 {
         return Math.floor(retData / 3.6) * 0.01;
     }
 
-    //% group="Basic functions"
+    /**
+    * Turn the motor back to its zero position.
+    */
+    //% group="Single motor"
     //% weight=399
-    //% block="set servo %motor to zero"
+    //% block="motor %motor return to zero position"
     export function reset(motor: MotorPosition): void {
         let buf = pins.createBuffer(8)
         buf[0] = 0xFF;
@@ -274,9 +328,12 @@ namespace nezhaV2 {
         motorDelay(1, SportsMode.Second)
     }
 
-    //% group="Basic functions"
+    /**
+    * Set the relative angle of the motor to 0 at its current position.
+    */
+    //% group="Single motor"
     //% weight=399
-    //% block="set servo %motor relative angular to zero"
+    //% block="motor %motor set relative angle to 0"
     export function resetRelAngleValue(motor: MotorPosition) {
         relativeAngularArr[motor - 1] = readAngle(motor);
     }
@@ -299,13 +356,14 @@ namespace nezhaV2 {
     }
 
     /**
-    * Set the motors of the robot. The direction is the rotation of the motor
-    * (seen from the shaft) that moves the robot forward, like Direction in PyBricks.
-    * Wheel diameter and axle track (distance between the wheels' centers) are in cm.
+    * Set which motors drive the robot. Optionally set which way each motor turns to move the robot forward
+    * (like Direction in PyBricks), the wheel diameter and the axle track (distance between the wheels) in cm.
+    * @param wheelDiameter wheel diameter in cm, eg: 5.6
+    * @param axleTrack distance between the centers of the wheels in cm, eg: 11
     */
-    //% group="Application functions"
+    //% group="Robot drive"
     //% weight=410
-    //% block="set the running motor to left wheel %motor_l right wheel %motor_r || left forward %dir_l right forward %dir_r wheel diameter %wheelDiameter cm axle track %axleTrack cm"
+    //% block="robot: left motor %motor_l right motor %motor_r || left forward = %dir_l right forward = %dir_r wheel diameter %wheelDiameter cm axle track %axleTrack cm"
     //% dir_l.defl=MovementDirection.CCW dir_r.defl=MovementDirection.CW
     //% wheelDiameter.min=0 axleTrack.min=0
     //% inlineInputMode=inline
@@ -334,9 +392,13 @@ namespace nezhaV2 {
         return positiveDir == MovementDirection.CW ? MovementDirection.CCW : MovementDirection.CW;
     }
 
-    //% group="Application functions"
+    /**
+    * Start driving straight forward or backward and keep driving.
+    * @param speed speed in percent, eg: 50
+    */
+    //% group="Robot drive"
     //% weight=409
-    //% block="set %speed\\% speed and move %direction"
+    //% block="drive %direction at speed %speed\\%"
     //% speed.min=0  speed.max=100
     export function comboRun(speed: number, direction: VerticalDirection): void {
         if (speed < 0) {
@@ -350,17 +412,26 @@ namespace nezhaV2 {
     }
 
 
-    //% group="Application functions"
+    /**
+    * Stop both wheels of the robot.
+    */
+    //% group="Robot drive"
     //% weight=406
-    //% block="stop movement"
+    //% block="stop driving"
     export function comboStop(): void {
         stop(motorLeftGlobal)
         stop(motorRightGlobal)
     }
 
-    //% group="Application functions"
+    /**
+    * Drive straight forward or backward by the given distance and wait until done.
+    * Distance in cm needs the wheel diameter set in the robot block.
+    * @param speed speed in percent, eg: 50
+    * @param value distance, eg: 20
+    */
+    //% group="Robot drive"
     //% weight=403
-    //% block="move at speed %speed\\% %direction by %value %unit"
+    //% block="drive %direction by %value %unit at speed %speed\\%"
     //% speed.min=0  speed.max=100
     //% inlineInputMode=inline
     export function comboMove(speed: number, direction: VerticalDirection, value: number, unit: DistanceAndAngleUnit): void {
@@ -404,18 +475,28 @@ namespace nezhaV2 {
         __start(motor, wheelDir(positiveDir, speed > 0), Math.abs(speed))
     }
 
-    //% group="Application functions"
+    /**
+    * Start both wheels with their own speeds and keep driving. Positive speed moves the wheel forward.
+    * @param speed_l left wheel speed in percent from -100 to 100, eg: 50
+    * @param speed_r right wheel speed in percent from -100 to 100, eg: 50
+    */
+    //% group="Robot drive"
     //% weight=402
-    //% block="set the left wheel speed at %speed_l \\%, right wheel speed at %speed_r \\% and start the motor"
+    //% block="drive with left wheel %speed_l\\% right wheel %speed_r\\%"
     //% speed_l.min=-100  speed_l.max=100 speed_r.min=-100  speed_r.max=100
     export function comboStart(speed_l: number, speed_r: number): void {
         __startSigned(motorLeftGlobal, leftPositiveDir, speed_l);
         __startSigned(motorRightGlobal, rightPositiveDir, speed_r);
     }
 
-    //% group="Application functions"
+    /**
+    * Turn the robot on the spot and wait until done. Angle in degrees needs the wheel diameter and axle track set in the robot block.
+    * @param angle how much to turn, eg: 90
+    * @param speed speed in percent, eg: 50
+    */
+    //% group="Robot drive"
     //% weight=400
-    //% block="turn %direction by %angle %unit at speed %speed\\%"
+    //% block="turn on the spot %direction by %angle %unit at speed %speed\\%"
     //% speed.min=0 speed.max=100
     //% inlineInputMode=inline
     export function comboTurn(direction: MovementDirection, angle: number, unit: DistanceAndAngleUnit, speed: number): void {
@@ -504,9 +585,12 @@ namespace nezhaV2 {
         motorDelay(value, mode);
     }
 
-    //% group="export functions"
+    /**
+    * Firmware version of the Nezha board.
+    */
+    //% group="Other"
     //% weight=320
-    //% block="version number"
+    //% block="Nezha firmware version"
     export function readVersion(): string {
         let buf = pins.createBuffer(8);
         buf[0] = 0xFF;

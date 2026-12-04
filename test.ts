@@ -11,7 +11,7 @@ input.onButtonPressed(Button.A, function () {
     // Set the speed of NezhaV2 motor M1 to 0 degrees/second, in clockwise direction, using degrees as the unit
     nezhaV2.move(nezhaV2.MotorPosition.M1, 60, nezhaV2.MovementDirection.CW, 0, nezhaV2.SportsMode.Degree)
     // Move NezhaV2 motor M1 to the absolute position 0, in clockwise direction
-    nezhaV2.moveToAbsAngle(nezhaV2.MotorPosition.M1, nezhaV2.ServoMotionMode.CW, 0)
+    nezhaV2.moveToAbsAngle(nezhaV2.MotorPosition.M1, nezhaV2.ServoMotionMode.ShortPath, 90, 50)
     // Set the speed control output of NezhaV2 motor M1 to 66 (assuming this is a valid value for speed control)
     nezhaV2.start(nezhaV2.MotorPosition.M1, 66)
     // Display the current absolute position of NezhaV2 motor M1

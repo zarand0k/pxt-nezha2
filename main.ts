@@ -105,7 +105,7 @@ namespace nezhaV2 {
     * @param value how far to turn, eg: 90
     */
     //% group="Single motor"
-    //% block="motor %motor turn %direction by %value %mode at speed %speed\\% || %isDelay"
+    //% block="motor %motor at speed %speed\\% turn %direction by %value %mode || %isDelay"
     //% inlineInputMode=inline
     //% speed.min=0  speed.max=100
     //% weight=407 
@@ -398,7 +398,7 @@ namespace nezhaV2 {
     */
     //% group="Robot drive"
     //% weight=409
-    //% block="drive %direction at speed %speed\\%"
+    //% block="drive at speed %speed\\% %direction"
     //% speed.min=0  speed.max=100
     export function comboRun(speed: number, direction: VerticalDirection): void {
         if (speed < 0) {
@@ -431,7 +431,7 @@ namespace nezhaV2 {
     */
     //% group="Robot drive"
     //% weight=403
-    //% block="drive %direction by %value %unit at speed %speed\\%"
+    //% block="drive at speed %speed\\% %direction by %value %unit"
     //% speed.min=0  speed.max=100
     //% inlineInputMode=inline
     export function comboMove(speed: number, direction: VerticalDirection, value: number, unit: DistanceAndAngleUnit): void {

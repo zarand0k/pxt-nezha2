@@ -136,17 +136,10 @@ namespace nezhaV2 {
 
     }
 
-    // Signed difference target - current in degrees, in the range -180..180
-    function __angleDiff(target: number, current: number): number {
-        let d = (target - current) % 360;
-        if (d > 180) d -= 360;
-        if (d < -180) d += 360;
-        return d;
-    }
-
     /**
     * Turn one motor to an absolute position (0-359 degrees from its zero position).
     * Calling it again with the same angle does not move the motor.
+    * The position is reached with a relative move, so the speed is respected.
     * @param speed speed in percent, eg: 50
     * @param angle target position in degrees, eg: 90
     */
@@ -163,28 +156,28 @@ namespace nezhaV2 {
         if (speed > 100) {
             speed = 100;
         }
-        while (angle < 0) {
-            angle += 360
+        angle = ((angle % 360) + 360) % 360;
+        // Clockwise rotation increases the absolute angle. Distance to travel clockwise (0..360):
+        let cwDistance = ((angle - readAbsAngle(motor)) % 360 + 360) % 360;
+        let direction = MovementDirection.CW;
+        let distance = cwDistance;
+        if (turnMode == ServoMotionMode.CCW || (turnMode == ServoMotionMode.ShortPath && cwDistance > 180)) {
+            direction = MovementDirection.CCW;
+            distance = 360 - cwDistance;
         }
-        angle %= 360
+        distance = Math.round(distance);
+        if (distance <= 0 || distance >= 360) {
+            return; // already at the target position
+        }
         setServoSpeed(speed);
-        let buf = pins.createBuffer(8)
-        buf[0] = 0xFF;
-        buf[1] = 0xF9;
-        buf[2] = motor;
-        buf[3] = 0x00;
-        buf[4] = 0x5D;
-        buf[5] = (angle >> 8) & 0XFF;
-        buf[6] = turnMode;
-        buf[7] = (angle >> 0) & 0XFF;
-        pins.i2cWriteBuffer(i2cAddr, buf);
-        delayMs(4);// Wait cannot be deleted, and no other tasks can be inserted, otherwise there is a BUG
+        __move(motor, direction, distance, SportsMode.Degree);
         if (isDelay) {
-            // Wait until the motor reaches the position; never longer than one full turn takes
-            let timeout = input.runningTime() + 360 * 1000 / servoSpeedGlobal + 1000;
+            // Wait until the motor reaches the position; never longer than the move should take
+            let timeout = input.runningTime() + distance * 1000 / servoSpeedGlobal + 1000;
             basic.pause(50);
             while (input.runningTime() < timeout) {
-                if (Math.abs(__angleDiff(angle, readAbsAngle(motor))) <= 3) {
+                let diff = Math.abs(angle - readAbsAngle(motor));
+                if (Math.min(diff, 360 - diff) <= 3) {
                     break;
                 }
                 basic.pause(20);

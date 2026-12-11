@@ -137,9 +137,9 @@ namespace nezhaV2 {
     }
 
     /**
-    * Turn one motor to an absolute position (0-359 degrees from its zero position).
-    * Calling it again with the same angle does not move the motor.
-    * The position is reached with a relative move, so the speed is respected.
+    * Turn one motor to a position (0-359 degrees) measured from its zero position.
+    * Zero is where the motor stood when the board was powered on (or after the "return to zero position" block).
+    * Calling it again with the same angle does not move the motor. The speed is respected.
     * @param speed speed in percent, eg: 50
     * @param angle target position in degrees, eg: 90
     */
@@ -254,6 +254,7 @@ namespace nezhaV2 {
 
     /**
     * Position of the motor in degrees (0-359) from its zero position.
+    * Zero is where the motor stood when the board was powered on (or after the "return to zero position" block).
     */
     //% group="Single motor"
     //% weight=402
@@ -301,7 +302,7 @@ namespace nezhaV2 {
     }
 
     /**
-    * Turn the motor back to its zero position.
+    * Turn the motor back to its zero position (where it stood when the board was powered on) and set the angle readings to 0.
     */
     //% group="Single motor"
     //% weight=399

@@ -71,7 +71,7 @@
   "nezhaPS2": "Bezdrátový PS2 ovladač PlanetX (přijímač připojený k portu I2C).",
   "nezhaPS2.buttonPressed": "Zjistí, zda je stisknuté tlačítko ovladače.",
   "nezhaPS2.buttonPressed|param|button": "tlačítko ovladače",
-  "nezhaPS2.stick": "Poloha páčky od -100 do 100 (0 = střed, doprava a nahoru jsou kladné hodnoty).",
+  "nezhaPS2.stick": "Surová poloha páčky od 0 do 255 (128 = střed). X: 0 = vlevo, 255 = vpravo. Y: 0 = nahoře, 255 = dole. Hodnotu si převeď na rychlost, kterou robot potřebuje, např.: map(hodnota, 0, 255, -30, 30). Když ovladač neodpovídá, vrátí 128 (střed).",
   "nezhaPS2.stick|param|axis": "páčka a její směr",
   "nezhaPS2.onButtonPressed": "Spustí kód při stisku tlačítka ovladače.",
   "nezhaPS2.onButtonPressed|param|button": "tlačítko ovladače",

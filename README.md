@@ -79,7 +79,10 @@ basic.forever(function () {
     if (nezhaSensors.distance(nezhaV2.Port.J2, nezhaSensors.DistanceUnit.Cm) < 10) {
         strip.showColor(nezhaLed.colors(nezhaLed.LedColor.Blue))
     }
-    nezhaV2.comboStart(nezhaPS2.stick(nezhaPS2.PS2Axis.LeftY), nezhaPS2.stick(nezhaPS2.PS2Axis.RightY))
+    // sticks give 0..255 (128 = centre, 0 = up); map them to the speed your robot needs
+    nezhaV2.comboStart(
+        pins.map(nezhaPS2.stick(nezhaPS2.PS2Axis.LeftY), 0, 255, 30, -30),
+        pins.map(nezhaPS2.stick(nezhaPS2.PS2Axis.RightY), 0, 255, 30, -30))
 })
 ```
 

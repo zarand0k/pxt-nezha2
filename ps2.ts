@@ -90,7 +90,10 @@ namespace nezhaPS2 {
     }
 
     /**
-     * Position of a stick from -100 to 100 (0 = centre, right and up are positive).
+     * Raw position of a stick from 0 to 255 (128 = centre).
+     * X: 0 = left, 255 = right. Y: 0 = up, 255 = down.
+     * Map it to the speed your robot needs, eg: map(value, 0, 255, -30, 30).
+     * Returns 128 (centre) when the controller does not answer.
      * @param axis stick and its direction
      */
     //% blockId=nezhaps2_axis block="PS2 %axis"
@@ -98,16 +101,9 @@ namespace nezhaPS2 {
     export function stick(axis: PS2Axis): number {
         const raw = request(axis)
         if (raw < 0) {
-            return 0
+            return 128
         }
-        let value = Math.round((raw - 128) * 100 / 127)
-        if (axis == PS2Axis.LeftY || axis == PS2Axis.RightY) {
-            value = -value   // the receiver reports 0 for "up"
-        }
-        if (Math.abs(value) < 3) {
-            value = 0        // ignore noise around the centre
-        }
-        return Math.clamp(-100, 100, value)
+        return raw
     }
 
     // ------------------------------------------------------------------
